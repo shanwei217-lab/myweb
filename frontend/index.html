@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>用户地区分布大屏</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #030d1a;
+      color: #e0f0ff;
+      font-family: "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    header {
+      text-align: center;
+      padding: 18px 0 10px;
+      background: linear-gradient(180deg, #041428 0%, transparent 100%);
+      border-bottom: 1px solid #0a4a8a44;
+      position: relative;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      letter-spacing: 6px;
+      background: linear-gradient(90deg, #4fc3f7, #81d4fa, #4fc3f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: none;
+    }
+
+    header .subtitle {
+      font-size: 0.8rem;
+      color: #4fc3f780;
+      letter-spacing: 3px;
+      margin-top: 4px;
+    }
+
+    .time-display {
+      position: absolute;
+      right: 32px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.85rem;
+      color: #81d4fa99;
+    }
+
+    /* KPI 卡片 */
+    .kpi-row {
+      display: flex;
+      gap: 16px;
+      padding: 18px 32px 0;
+      justify-content: center;
+    }
+
+    .kpi-card {
+      flex: 1;
+      max-width: 240px;
+      background: linear-gradient(135deg, #041e3a 0%, #071f3d 100%);
+      border: 1px solid #1565c066;
+      border-radius: 8px;
+      padding: 16px 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #29b6f6, transparent);
+    }
+
+    .kpi-label {
+      font-size: 0.75rem;
+      color: #81d4fa88;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #e1f5fe;
+    }
+
+    .kpi-value span {
+      font-size: 0.85rem;
+      color: #81d4fa;
+      margin-left: 4px;
+    }
+
+    /* 主内容区 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr 1fr;
+      gap: 16px;
+      padding: 16px 32px 24px;
+      height: calc(100vh - 220px);
+      min-height: 460px;
+    }
+
+    .panel {
+      background: linear-gradient(135deg, #041e3a 0%, #071f3d 100%);
+      border: 1px solid #1565c066;
+      border-radius: 8px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #29b6f6, transparent);
+    }
+
+    .panel-title {
+      font-size: 0.85rem;
+      color: #81d4fa;
+      letter-spacing: 3px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title::before {
+      content: "";
+      display: inline-block;
+      width: 3px;
+      height: 14px;
+      background: #29b6f6;
+      border-radius: 2px;
+    }
+
+    .chart-wrap {
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* 城市列表 */
+    .city-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .city-list::-webkit-scrollbar { width: 4px; }
+    .city-list::-webkit-scrollbar-track { background: transparent; }
+    .city-list::-webkit-scrollbar-thumb { background: #1565c0; border-radius: 2px; }
+
+    .city-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #1565c022;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .city-rank {
+      width: 20px;
+      text-align: center;
+      font-size: 0.7rem;
+      color: #4fc3f7;
+      font-weight: 700;
+    }
+
+    .city-name { flex: 1; font-size: 0.85rem; }
+
+    .city-bar-wrap {
+      flex: 2;
+      height: 6px;
+      background: #0a2a4a;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .city-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #1565c0, #29b6f6);
+      border-radius: 3px;
+      transition: width 0.6s ease;
+    }
+
+    .city-val {
+      width: 70px;
+      text-align: right;
+      font-size: 0.75rem;
+      color: #81d4fa;
+    }
+
+    .region-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .region-tab {
+      padding: 4px 10px;
+      border: 1px solid #1565c066;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: #81d4fa88;
+      transition: all 0.2s;
+    }
+
+    .region-tab.active, .region-tab:hover {
+      background: #1565c0;
+      color: #e1f5fe;
+      border-color: #29b6f6;
+    }
+
+    .loading { color: #4fc3f755; font-size: 0.8rem; text-align: center; padding: 20px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>用户地区分布实时大屏</h1>
+  <div class="subtitle">USER REGIONAL DISTRIBUTION DASHBOARD</div>
+  <div class="time-display" id="clock"></div>
+</header>
+
+<div class="kpi-row">
+  <div class="kpi-card">
+    <div class="kpi-label">总用户数</div>
+    <div class="kpi-value" id="kpi-total">--<span>人</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">今日新增</div>
+    <div class="kpi-value" id="kpi-new">--<span>人</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">活跃率</div>
+    <div class="kpi-value" id="kpi-active">--<span>%</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">覆盖地区</div>
+    <div class="kpi-value" id="kpi-regions">--<span>个</span></div>
+  </div>
+</div>
+
+<div class="main-grid">
+  <!-- 左：地区柱状图 -->
+  <div class="panel">
+    <div class="panel-title">各地区用户总量</div>
+    <div class="chart-wrap" id="barChart"></div>
+  </div>
+
+  <!-- 中：趋势折线图 -->
+  <div class="panel">
+    <div class="panel-title">全年用户增长趋势</div>
+    <div class="chart-wrap" id="trendChart"></div>
+  </div>
+
+  <!-- 右：城市排行 -->
+  <div class="panel">
+    <div class="panel-title">城市用户排行</div>
+    <div class="region-tabs" id="regionTabs"></div>
+    <div class="city-list" id="cityList"><div class="loading">加载中...</div></div>
+  </div>
+</div>
+
+<script>
+  const API = 'http://localhost:8000/api';
+
+  // 时钟
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleDateString('zh-CN') + ' ' + now.toLocaleTimeString('zh-CN');
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ECharts 实例
+  const barChart = echarts.init(document.getElementById('barChart'));
+  const trendChart = echarts.init(document.getElementById('trendChart'));
+
+  const COLORS = ['#29b6f6','#26c6da','#66bb6a','#ffa726','#ab47bc','#ef5350','#5c6bc0'];
+
+  // 地区柱状图
+  async function loadRegions() {
+    const res = await fetch(`${API}/regions`);
+    const json = await res.json();
+    const data = json.data;
+    const regions = data.map(d => d.region);
+    const users = data.map(d => d.users);
+
+    barChart.setOption({
+      backgroundColor: 'transparent',
+      grid: { left: 50, right: 20, top: 20, bottom: 40 },
+      xAxis: {
+        type: 'category',
+        data: regions,
+        axisLine: { lineStyle: { color: '#1565c066' } },
+        axisLabel: { color: '#81d4fa', fontSize: 11 },
+        axisTick: { show: false },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: {
+          color: '#81d4fa88',
+          fontSize: 10,
+          formatter: v => v >= 10000 ? (v / 10000).toFixed(0) + 'w' : v
+        },
+        splitLine: { lineStyle: { color: '#1565c022' } },
+        axisLine: { show: false },
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#041428cc',
+        borderColor: '#29b6f666',
+        textStyle: { color: '#e1f5fe' },
+        formatter: p => `${p[0].name}<br/>用户数：<b>${p[0].value.toLocaleString()}</b> 人`
+      },
+      series: [{
+        type: 'bar',
+        data: users.map((v, i) => ({
+          value: v,
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: COLORS[i % COLORS.length] },
+              { offset: 1, color: COLORS[i % COLORS.length] + '44' }
+            ])
+          }
+        })),
+        barWidth: '55%',
+        label: {
+          show: true,
+          position: 'top',
+          color: '#81d4fa',
+          fontSize: 10,
+          formatter: p => (p.value / 10000).toFixed(1) + 'w'
+        }
+      }]
+    });
+  }
+
+  // 趋势图
+  async function loadTrend() {
+    const res = await fetch(`${API}/trend`);
+    const json = await res.json();
+
+    const series = Object.entries(json.data).map(([region, vals], i) => ({
+      name: region,
+      type: 'line',
+      data: vals,
+      smooth: true,
+      lineStyle: { width: 2, color: COLORS[i % COLORS.length] },
+      itemStyle: { color: COLORS[i % COLORS.length] },
+      areaStyle: { color: COLORS[i % COLORS.length] + '18' },
+      symbol: 'circle',
+      symbolSize: 4,
+    }));
+
+    trendChart.setOption({
+      backgroundColor: 'transparent',
+      grid: { left: 55, right: 20, top: 30, bottom: 40 },
+      legend: {
+        top: 0,
+        textStyle: { color: '#81d4fa88', fontSize: 10 },
+        icon: 'circle',
+        itemWidth: 8,
+        itemHeight: 8,
+      },
+      xAxis: {
+        type: 'category',
+        data: json.months,
+        axisLine: { lineStyle: { color: '#1565c066' } },
+        axisLabel: { color: '#81d4fa88', fontSize: 10 },
+        axisTick: { show: false },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: {
+          color: '#81d4fa88', fontSize: 10,
+          formatter: v => v >= 10000 ? (v / 10000).toFixed(0) + 'w' : v
+        },
+        splitLine: { lineStyle: { color: '#1565c022' } },
+        axisLine: { show: false },
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#041428cc',
+        borderColor: '#29b6f666',
+        textStyle: { color: '#e1f5fe', fontSize: 11 },
+      },
+      series
+    });
+  }
+
+  // KPI 汇总
+  async function loadSummary() {
+    const res = await fetch(`${API}/summary`);
+    const json = await res.json();
+    const d = json.data;
+    document.getElementById('kpi-total').innerHTML = (d.total_users / 10000).toFixed(1) + '<span>万人</span>';
+    document.getElementById('kpi-new').innerHTML = d.new_today.toLocaleString() + '<span>人</span>';
+    document.getElementById('kpi-active').innerHTML = (d.active_rate * 100).toFixed(1) + '<span>%</span>';
+    document.getElementById('kpi-regions').innerHTML = d.regions + '<span>个</span>';
+  }
+
+  // 城市排行
+  const REGIONS_LIST = ["华北", "华东", "华南", "华中", "西南", "西北", "东北"];
+  let activeRegion = "华东";
+
+  function renderTabs() {
+    const tabs = document.getElementById('regionTabs');
+    tabs.innerHTML = REGIONS_LIST.map(r =>
+      `<div class="region-tab ${r === activeRegion ? 'active' : ''}" onclick="selectRegion('${r}')">${r}</div>`
+    ).join('');
+  }
+
+  async function loadCities(region) {
+    document.getElementById('cityList').innerHTML = '<div class="loading">加载中...</div>';
+    const res = await fetch(`${API}/cities/${encodeURIComponent(region)}`);
+    const json = await res.json();
+    const list = json.data;
+    const max = list[0]?.users || 1;
+
+    document.getElementById('cityList').innerHTML = list.map((item, i) => `
+      <div class="city-item">
+        <div class="city-rank">${i + 1}</div>
+        <div class="city-name">${item.city}</div>
+        <div class="city-bar-wrap">
+          <div class="city-bar" style="width:${(item.users / max * 100).toFixed(1)}%"></div>
+        </div>
+        <div class="city-val">${item.users.toLocaleString()}</div>
+      </div>
+    `).join('');
+  }
+
+  window.selectRegion = function(region) {
+    activeRegion = region;
+    renderTabs();
+    loadCities(region);
+  };
+
+  // 初始化 & 定时刷新
+  async function init() {
+    await Promise.all([loadRegions(), loadTrend(), loadSummary()]);
+    renderTabs();
+    loadCities(activeRegion);
+  }
+
+  init();
+  setInterval(() => { loadRegions(); loadSummary(); }, 30000);
+
+  window.addEventListener('resize', () => {
+    barChart.resize();
+    trendChart.resize();
+  });
+</script>
+</body>
+</html>
